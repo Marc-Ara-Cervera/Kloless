@@ -1,0 +1,421 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../theme/summer_theme.dart';
+import '../services/ai_scanner_service.dart';
+import '../services/llm_ai_service.dart';
+import '../providers/user_profile_provider.dart';
+import '../widgets/duo_card.dart';
+import '../widgets/duo_button.dart';
+import '../widgets/food_card.dart';
+
+class ScanResultWarningScreen extends StatefulWidget {
+  final ScanResult result;
+
+  const ScanResultWarningScreen({Key? key, required this.result}) : super(key: key);
+
+  @override
+  State<ScanResultWarningScreen> createState() => _ScanResultWarningScreenState();
+}
+
+class _ScanResultWarningScreenState extends State<ScanResultWarningScreen> {
+  List<FoodCardData> _alternatives = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _alternatives = List.from(widget.result.foodCards);
+  }
+
+  String _getGoalDescription(GoalType goal) {
+    switch (goal) {
+      case GoalType.gainMuscle:
+        return 'Ganar Músculo';
+      case GoalType.loseFat:
+        return 'Bajar de Grasa';
+      case GoalType.maintainBalance:
+        return 'Mantener Equilibrio';
+      case GoalType.volume:
+        return 'Volumen';
+      case GoalType.definition:
+        return 'Definición';
+      case GoalType.sportsPerformance:
+        return 'Rendimiento Deportivo';
+      case GoalType.generalHealth:
+        return 'Salud General';
+    }
+  }
+
+  String _getWarningExplanation(UserProfileProvider profile, ScanResult result) {
+    final goal = _getGoalDescription(profile.currentGoal).toLowerCase();
+    return 'Tu metabolismo basal es de ${profile.bmr.toStringAsFixed(0)} kcal/día. Con un peso de ${profile.weight.toStringAsFixed(1)} kg y una edad de ${profile.age} años, este producto de ${result.data.calories} kcal no se alinea con tus requerimientos para la meta de $goal.';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Combinar nutrientes e ingredientes malos para la lista de alertas
+    final hasAlerts = widget.result.badNutrients.isNotEmpty || widget.result.badIngredients.isNotEmpty;
+
+    return Scaffold(
+      backgroundColor: SummerTheme.backgroundGrey,
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios, color: SummerTheme.textDark),
+          onPressed: () => Navigator.pop(context),
+        ),
+        title: Text(
+          'Alerta Nutricional',
+          style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                color: SummerTheme.errorRed,
+                fontWeight: FontWeight.w900,
+              ),
+        ),
+        centerTitle: true,
+      ),
+      body: SafeArea(
+        child: Column(
+          children: [
+            Expanded(
+              child: SingleChildScrollView(
+                physics: const BouncingScrollPhysics(),
+                padding: const EdgeInsets.all(24.0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // Badge Alerta Estilo Duolingo 3D
+                    Center(
+                      child: Container(
+                        width: 130,
+                        height: 130,
+                        decoration: BoxDecoration(
+                          color: SummerTheme.warningOrange,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: SummerTheme.warningOrangeShadow, width: 4),
+                          boxShadow: const [
+                            BoxShadow(
+                              color: SummerTheme.cardShadowColor,
+                              offset: Offset(0, 6),
+                              blurRadius: 0,
+                            ),
+                          ],
+                        ),
+                        child: const Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.warning_amber_rounded, color: Colors.white, size: 52),
+                            SizedBox(height: 4),
+                            Text(
+                              'ATENCIÓN',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w900,
+                                fontSize: 14,
+                                letterSpacing: 1.5,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 32),
+
+                    // Tarjeta de Conclusión (DuoCard)
+                    DuoCard(
+                      backgroundColor: Colors.white,
+                      shadowColor: SummerTheme.cardShadowColor,
+                      padding: const EdgeInsets.all(20),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            'Análisis del Nutricionista IA',
+                            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                                  color: SummerTheme.textDark,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            widget.result.message,
+                            textAlign: TextAlign.center,
+                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                  color: SummerTheme.textDark.withOpacity(0.8),
+                                  fontWeight: FontWeight.w600,
+                                  height: 1.5,
+                                  fontSize: 15,
+                                ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 32),
+
+                    if (widget.result.dynamicSections.contains('advertencias_ingredientes')) ...[
+                      if (hasAlerts) ...[
+                        Text(
+                          'ELEMENTOS A TENER EN CUENTA',
+                          style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                                color: SummerTheme.textGrey,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: 1.2,
+                            ),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 16),
+                        Wrap(
+                          spacing: 12,
+                          runSpacing: 12,
+                          alignment: WrapAlignment.center,
+                          children: [
+                            // Nutrientes malos
+                            ...widget.result.badNutrients.map((nut) => _buildWarningPill(
+                                  context,
+                                  nut,
+                                  _getNutrientIcon(nut),
+                                )),
+                            // Ingredientes malos
+                            ...widget.result.badIngredients.map((ing) => _buildWarningPill(
+                                  context,
+                                  ing,
+                                  Icons.block_flipped,
+                                )),
+                          ],
+                        ),
+                      ] else ...[
+                        // Fallback por si no viene ninguno estructurado
+                        DuoCard(
+                          backgroundColor: SummerTheme.errorRed.withOpacity(0.05),
+                          shadowColor: SummerTheme.errorRedShadow.withOpacity(0.1),
+                          padding: const EdgeInsets.all(16),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.info_outline, color: SummerTheme.errorRed, size: 28),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  'Este producto no cumple tus requisitos nutricionales estrictos.',
+                                  style: TextStyle(
+                                    color: SummerTheme.errorRedShadow,
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 14,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 24),
+                    ],
+
+                    if (widget.result.dynamicSections.contains('explicacion_biometricos')) ...[
+                      Text(
+                        'TU PERFIL NUTRICIONAL',
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                              color: SummerTheme.textGrey,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 1.2,
+                            ),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 16),
+                      Builder(
+                        builder: (context) {
+                          final profile = Provider.of<UserProfileProvider>(context, listen: false);
+                          return DuoCard(
+                            backgroundColor: Colors.white,
+                            shadowColor: SummerTheme.primaryBlueShadow,
+                            padding: const EdgeInsets.all(20),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Text(
+                                  'Análisis Biométrico',
+                                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                                        color: SummerTheme.textDark,
+                                        fontWeight: FontWeight.w900,
+                                      ),
+                                  textAlign: TextAlign.center,
+                                ),
+                                const SizedBox(height: 16),
+                                Row(
+                                  children: [
+                                    const Icon(Icons.local_fire_department, color: SummerTheme.warningOrange, size: 24),
+                                    const SizedBox(width: 12),
+                                    Text(
+                                      'BMR:',
+                                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                            fontWeight: FontWeight.bold,
+                                            color: SummerTheme.textGrey,
+                                          ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      '${profile.bmr.toStringAsFixed(0)} kcal/día',
+                                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                            fontWeight: FontWeight.w900,
+                                            color: SummerTheme.textDark,
+                                          ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 8),
+                                Row(
+                                  children: [
+                                    const Icon(Icons.flag, color: SummerTheme.primaryGreen, size: 24),
+                                    const SizedBox(width: 12),
+                                    Text(
+                                      'Meta Principal:',
+                                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                            fontWeight: FontWeight.bold,
+                                            color: SummerTheme.textGrey,
+                                          ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      _getGoalDescription(profile.currentGoal),
+                                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                            fontWeight: FontWeight.w900,
+                                            color: SummerTheme.textDark,
+                                          ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 8),
+                                Row(
+                                  children: [
+                                    const Icon(Icons.info_outline, color: SummerTheme.primaryBlue, size: 24),
+                                    const SizedBox(width: 12),
+                                    Text(
+                                      'Contexto:',
+                                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                            fontWeight: FontWeight.bold,
+                                            color: SummerTheme.textGrey,
+                                          ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      '${profile.weight.toStringAsFixed(1)} kg | ${profile.age} años',
+                                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                            fontWeight: FontWeight.w900,
+                                            color: SummerTheme.textDark,
+                                          ),
+                                    ),
+                                  ],
+                                ),
+                                const Divider(height: 24, thickness: 2),
+                                Text(
+                                  _getWarningExplanation(profile, widget.result),
+                                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                        color: SummerTheme.textDark.withOpacity(0.8),
+                                        fontWeight: FontWeight.w600,
+                                        height: 1.5,
+                                        fontSize: 14,
+                                      ),
+                                  textAlign: TextAlign.center,
+                                ),
+                              ],
+                            ),
+                          );
+                        }
+                      ),
+                      const SizedBox(height: 24),
+                    ],
+
+                    if (widget.result.dynamicSections.contains('alternativas_saludables') && _alternatives.isNotEmpty) ...[
+                      Text(
+                        'ALTERNATIVAS RECOMENDADAS',
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                              color: SummerTheme.textGrey,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 1.2,
+                            ),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 16),
+                      ..._alternatives.map((card) => Padding(
+                            padding: const EdgeInsets.only(bottom: 16.0),
+                            child: FoodCard(food: card),
+                          )),
+                      const SizedBox(height: 16),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            
+            // Botones de acción
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  DuoButton(
+                    text: 'VOLVER A ESCANEAR',
+                    color: SummerTheme.primaryGreen,
+                    shadowColor: SummerTheme.primaryGreenShadow,
+                    onPressed: () => Navigator.popUntil(context, (route) => route.isFirst),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  IconData _getNutrientIcon(String nutrientName) {
+    final nameLower = nutrientName.toLowerCase();
+    if (nameLower.contains('caloría') || nameLower.contains('kcal')) {
+      return Icons.local_fire_department;
+    } else if (nameLower.contains('azúcar') || nameLower.contains('sugar')) {
+      return Icons.cake;
+    } else if (nameLower.contains('grasa sat')) {
+      return Icons.warning_amber_rounded;
+    } else if (nameLower.contains('grasa') || nameLower.contains('fat')) {
+      return Icons.water_drop;
+    } else if (nameLower.contains('sal') || nameLower.contains('sodio')) {
+      return Icons.opacity;
+    } else if (nameLower.contains('polialcohol') || nameLower.contains('edulcorante')) {
+      return Icons.cookie_outlined;
+    }
+    return Icons.error_outline;
+  }
+
+  Widget _buildWarningPill(BuildContext context, String text, IconData icon) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: SummerTheme.errorRed.withOpacity(0.08),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: SummerTheme.errorRed.withOpacity(0.3), width: 2),
+        boxShadow: const [
+          BoxShadow(
+            color: SummerTheme.cardShadowColor,
+            offset: Offset(0, 3),
+            blurRadius: 0,
+          ),
+        ],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 20, color: SummerTheme.errorRed),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              text,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: SummerTheme.errorRedShadow,
+                    fontWeight: FontWeight.bold,
+                  ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
