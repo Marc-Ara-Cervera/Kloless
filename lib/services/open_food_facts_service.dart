@@ -21,12 +21,9 @@ class OpenFoodFactsService {
         url += '&tagtype_1=stores&tag_contains_1=contains&tag_1=$supermercado';
       }
 
-      final uri = Uri.parse(url);
-      final response = await http.get(uri, headers: {
-        'User-Agent': 'CalogetApp/1.0',
-      }).timeout(const Duration(seconds: 10));
+      final response = await _getWithRetry(url);
 
-      if (response.statusCode == 200) {
+      if (response != null && response.statusCode == 200) {
         final data = jsonDecode(utf8.decode(response.bodyBytes));
         final products = data['products'] as List<dynamic>?;
         
@@ -46,7 +43,7 @@ class OpenFoodFactsService {
           return 'No se encontraron alternativas saludables en $superm para la categoría $categoria.';
         }
       } else {
-        return 'Error al conectar con Open Food Facts (${response.statusCode}).';
+        return 'Error al conectar con Open Food Facts (${response?.statusCode ?? 'timeout'}).';
       }
     } catch (e) {
       return "Error interno al buscar alternativas: $e";
@@ -58,11 +55,9 @@ class OpenFoodFactsService {
   static Future<NutritionalData?> buscarProductoPorEAN(String ean) async {
     try {
       final url = 'https://world.openfoodfacts.org/api/v0/product/$ean.json';
-      final response = await http.get(Uri.parse(url), headers: {
-        'User-Agent': 'CalogetApp/1.0',
-      }).timeout(const Duration(seconds: 10));
+      final response = await _getWithRetry(url);
 
-      if (response.statusCode == 200) {
+      if (response != null && response.statusCode == 200) {
         final data = jsonDecode(utf8.decode(response.bodyBytes));
         if (data['status'] == 1 && data['product'] != null) {
           final product = data['product'];
@@ -81,6 +76,11 @@ class OpenFoodFactsService {
             rawText: "Datos obtenidos de Open Food Facts (EAN: $ean)",
             ingredients: product['ingredients_text_es'] ?? product['ingredients_text'] ?? '',
             productName: product['product_name_es'] ?? product['product_name'] ?? 'Producto Escaneado',
+            store: product['stores']?.toString().split(',').first.trim() ?? '',
+            imageUrl: product['image_url'] ?? product['image_front_url'],
+            brand: product['brands']?.toString().split(',').first.trim(),
+            nutriscoreGrade: product['nutriscore_grade']?.toString().toUpperCase(),
+            ean: ean,
           );
         }
       }
@@ -98,23 +98,40 @@ class OpenFoodFactsService {
         supermercado = '';
       }
 
-      String url = 'https://world.openfoodfacts.org/cgi/search.pl?action=process'
-          '&tagtype_0=categories&tag_contains_0=contains&tag_0=$categoria'
-          '&sort_by=nutriscore_score&page_size=4&json=true';
-
-      if (supermercado.isNotEmpty) {
-        url += '&tagtype_1=stores&tag_contains_1=contains&tag_1=$supermercado';
+      final catEncoded = Uri.encodeComponent(categoria);
+      
+      Future<List<dynamic>?> fetchProducts(String fetchUrl) async {
+        final response = await _getWithRetry(fetchUrl);
+        if (response != null && response.statusCode == 200) {
+           final data = jsonDecode(utf8.decode(response.bodyBytes));
+           return data['products'] as List<dynamic>?;
+        }
+        return null;
       }
 
-      final response = await http.get(Uri.parse(url), headers: {
-        'User-Agent': 'CalogetApp/1.0',
-      }).timeout(const Duration(seconds: 10));
+      String urlCats = 'https://world.openfoodfacts.org/cgi/search.pl?action=process'
+          '&tagtype_0=categories&tag_contains_0=contains&tag_0=$catEncoded'
+          '&page_size=40&json=true';
+      if (supermercado.isNotEmpty) {
+        final storeEncoded = Uri.encodeComponent(supermercado.toLowerCase());
+        urlCats += '&tagtype_1=stores&tag_contains_1=contains&tag_1=$storeEncoded';
+      }
 
-      if (response.statusCode == 200) {
-        final data = jsonDecode(utf8.decode(response.bodyBytes));
-        final products = data['products'] as List<dynamic>?;
+      var products = await fetchProducts(urlCats);
 
-        if (products != null) {
+      // Si no encuentra con categories, fall back a search_terms
+      if (products == null || products.isEmpty) {
+        String urlTerms = 'https://world.openfoodfacts.org/cgi/search.pl?action=process'
+            '&search_terms=$catEncoded&search_simple=1'
+            '&page_size=40&json=true';
+        if (supermercado.isNotEmpty) {
+          final storeEncoded = Uri.encodeComponent(supermercado.toLowerCase());
+          urlTerms += '&tagtype_0=stores&tag_contains_0=contains&tag_0=$storeEncoded';
+        }
+        products = await fetchProducts(urlTerms);
+      }
+
+      if (products != null) {
           final result = <Map<String, dynamic>>[];
           for (var p in products) {
             final ean = p['code']?.toString() ?? '';
@@ -129,7 +146,6 @@ class OpenFoodFactsService {
           }
           return result;
         }
-      }
     } catch (e) {
       debugPrint('[OpenFoodFacts] Error al buscar alternativas con EAN: $e');
     }
@@ -140,11 +156,9 @@ class OpenFoodFactsService {
   static Future<FoodCardData?> obtenerTarjetaAlimento(String ean, GoalType goal) async {
     try {
       final url = 'https://world.openfoodfacts.org/api/v0/product/$ean.json';
-      final response = await http.get(Uri.parse(url), headers: {
-        'User-Agent': 'CalogetApp/1.0',
-      }).timeout(const Duration(seconds: 10));
+      final response = await _getWithRetry(url);
 
-      if (response.statusCode == 200) {
+      if (response != null && response.statusCode == 200) {
         final data = jsonDecode(utf8.decode(response.bodyBytes));
         if (data['status'] == 1 && data['product'] != null) {
           final product = data['product'];
@@ -226,6 +240,33 @@ class OpenFoodFactsService {
       }
     } catch (e) {
       debugPrint('[OpenFoodFacts] Error al obtener tarjeta de alimento: $e');
+    }
+    return null;
+  }
+
+  static Future<http.Response?> _getWithRetry(String url, {int maxRetries = 2}) async {
+    int attempts = 0;
+    while (attempts <= maxRetries) {
+      try {
+        final response = await http.get(Uri.parse(url), headers: {
+          'User-Agent': 'CalogetApp/1.0',
+        }).timeout(const Duration(seconds: 15));
+
+        if (response.statusCode == 200) {
+          return response;
+        } else if (response.statusCode == 429 || response.statusCode >= 500) {
+          debugPrint('[OpenFoodFacts] HTTP ${response.statusCode} en GET. Reintentando...');
+        } else {
+          return response;
+        }
+      } catch (e) {
+        debugPrint('[OpenFoodFacts] Exception HTTP GET: $e. Reintentando...');
+      }
+      
+      attempts++;
+      if (attempts <= maxRetries) {
+        await Future.delayed(Duration(seconds: 2 * attempts));
+      }
     }
     return null;
   }

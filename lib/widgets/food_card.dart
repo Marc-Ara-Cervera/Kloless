@@ -6,7 +6,7 @@ import 'duo_card.dart';
 class FoodCard extends StatelessWidget {
   final FoodCardData food;
 
-  const FoodCard({Key? key, required this.food}) : super(key: key);
+  const FoodCard({super.key, required this.food});
 
   @override
   Widget build(BuildContext context) {
@@ -91,10 +91,10 @@ class FoodCard extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                       decoration: BoxDecoration(
-                        color: SummerTheme.secondary.withOpacity(0.12),
+                        color: SummerTheme.secondary.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
-                          color: SummerTheme.secondary.withOpacity(0.3),
+                          color: SummerTheme.secondary.withValues(alpha: 0.3),
                           width: 1.5,
                         ),
                       ),
@@ -122,28 +122,28 @@ class FoodCard extends StatelessWidget {
                 'Kcal',
                 food.calories.toInt().toString(),
                 SummerTheme.primary,
-                SummerTheme.primary.withOpacity(0.08),
+                SummerTheme.primary.withValues(alpha: 0.08),
               ),
               _buildMacroItem(
                 context,
                 'Prot',
                 '${food.protein.toStringAsFixed(1).replaceAll('.0', '')}g',
                 SummerTheme.secondary,
-                SummerTheme.secondary.withOpacity(0.08),
+                SummerTheme.secondary.withValues(alpha: 0.08),
               ),
               _buildMacroItem(
                 context,
                 'Gras',
                 '${food.fat.toStringAsFixed(1).replaceAll('.0', '')}g',
                 SummerTheme.warningOrange,
-                SummerTheme.warningOrange.withOpacity(0.08),
+                SummerTheme.warningOrange.withValues(alpha: 0.08),
               ),
               _buildMacroItem(
                 context,
                 'Carb',
                 '${food.carbs.toStringAsFixed(1).replaceAll('.0', '')}g',
                 SummerTheme.tertiary,
-                SummerTheme.tertiary.withOpacity(0.08),
+                SummerTheme.tertiary.withValues(alpha: 0.08),
               ),
             ],
           ),
@@ -169,7 +169,7 @@ class FoodCard extends StatelessWidget {
           border: Border.all(color: SummerTheme.textDark, width: 1.5),
           boxShadow: [
             BoxShadow(
-              color: accentColor.withOpacity(0.35),
+              color: accentColor.withValues(alpha: 0.35),
               offset: const Offset(0, 2),
               blurRadius: 0,
             ),
@@ -182,7 +182,7 @@ class FoodCard extends StatelessWidget {
               child: Text(
                 label,
                 style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: SummerTheme.textGrey.withOpacity(0.8),
+                      color: SummerTheme.textGrey.withValues(alpha: 0.8),
                       fontSize: 10,
                       fontWeight: FontWeight.w800,
                     ),

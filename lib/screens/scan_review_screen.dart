@@ -3,6 +3,8 @@ import '../services/ai_scanner_service.dart';
 import '../services/llm_ai_service.dart';
 import '../theme/summer_theme.dart';
 import '../widgets/duo_card.dart';
+import '../widgets/duo_button.dart';
+import '../widgets/duo_text_field.dart';
 import '../widgets/duo_page_route.dart';
 import 'scan_ingredients_screen.dart';
 import 'scan_result_approved_screen.dart';
@@ -13,7 +15,7 @@ import '../providers/user_profile_provider.dart';
 class ScanReviewScreen extends StatefulWidget {
   final NutritionalData data;
 
-  const ScanReviewScreen({Key? key, required this.data}) : super(key: key);
+  const ScanReviewScreen({super.key, required this.data});
 
   @override
   State<ScanReviewScreen> createState() => _ScanReviewScreenState();
@@ -75,6 +77,7 @@ class _ScanReviewScreenState extends State<ScanReviewScreen> {
       polyalcohols: double.tryParse(_polyalcoholsCtrl.text.replaceAll(',', '.')) ?? widget.data.polyalcohols,
       rawText: widget.data.rawText,
       ingredients: widget.data.ingredients,
+      productName: widget.data.productName,
     );
 
     Navigator.push(
@@ -88,25 +91,10 @@ class _ScanReviewScreenState extends State<ScanReviewScreen> {
   Widget _buildField(String label, TextEditingController controller) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8.0),
-      child: TextFormField(
+      child: DuoTextField(
         controller: controller,
+        labelText: label,
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        decoration: InputDecoration(
-          labelText: label,
-          labelStyle: const TextStyle(color: Colors.black54, fontWeight: FontWeight.w600),
-          contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 18),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(9999),
-            borderSide: BorderSide.none,
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(9999),
-            borderSide: const BorderSide(color: SummerTheme.tertiary, width: 2),
-          ),
-          filled: true,
-          fillColor: SummerTheme.backgroundGrey,
-        ),
-        style: const TextStyle(color: Colors.black87, fontWeight: FontWeight.bold),
       ),
     );
   }
@@ -133,7 +121,7 @@ class _ScanReviewScreenState extends State<ScanReviewScreen> {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: SummerTheme.yellowSunshine.withOpacity(0.3),
+                color: SummerTheme.yellowSunshine.withValues(alpha: 0.3),
                 borderRadius: BorderRadius.circular(16),
               ),
               child: Row(
@@ -180,21 +168,18 @@ class _ScanReviewScreenState extends State<ScanReviewScreen> {
               ],
             ),
             const SizedBox(height: 32),
-            ElevatedButton(
+            DuoButton(
+              text: 'SIGUIENTE: INGREDIENTES',
+              color: SummerTheme.pinkWatermelon,
+              shadowColor: SummerTheme.primaryShadow,
               onPressed: _analyze,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: SummerTheme.pinkWatermelon,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 18),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                elevation: 4,
-              ),
-              child: const Text('SIGUIENTE: INGREDIENTES', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, letterSpacing: 1.2)),
             ),
             const SizedBox(height: 16),
-            TextButton(
+            DuoButton(
+              text: 'Omitir ingredientes',
+              color: SummerTheme.tertiary,
+              shadowColor: SummerTheme.tertiaryShadow,
               onPressed: () async {
-                 // Mostrar carga
                  showDialog(
                    context: context,
                    barrierDismissible: false,
@@ -229,7 +214,6 @@ class _ScanReviewScreenState extends State<ScanReviewScreen> {
                    ),
                  );
 
-                 // Opción para saltarse los ingredientes e ir directo a los resultados
                  final updatedData = NutritionalData(
                   calories: int.tryParse(_caloriesCtrl.text) ?? widget.data.calories,
                   fat: double.tryParse(_fatCtrl.text.replaceAll(',', '.')) ?? widget.data.fat,
@@ -242,25 +226,39 @@ class _ScanReviewScreenState extends State<ScanReviewScreen> {
                   polyalcohols: double.tryParse(_polyalcoholsCtrl.text.replaceAll(',', '.')) ?? widget.data.polyalcohols,
                   rawText: widget.data.rawText,
                   ingredients: '',
+                  productName: widget.data.productName,
                 );
                 
                 final userProfile = Provider.of<UserProfileProvider>(context, listen: false);
-                final llmScanner = LLMAiService();
-                final result = await llmScanner.evaluateWithAI(updatedData, userProfile);
+                final llmScanner = LLMAiService(apiKey: userProfile.apiKey);
 
-                if (mounted) {
-                  Navigator.pop(context); // Quitar carga
-                  Navigator.pushReplacement(
-                    context,
-                    DuoPageRoute(
-                      child: result.isApproved 
-                          ? ScanResultApprovedScreen(result: result)
-                          : ScanResultWarningScreen(result: result),
-                    ),
-                  );
+                try {
+                  final result = await llmScanner.evaluateWithAI(updatedData, userProfile);
+
+                  if (context.mounted) {
+                    Navigator.pop(context);
+                    Navigator.pushReplacement(
+                      context,
+                      DuoPageRoute(
+                        child: result.isApproved 
+                            ? ScanResultApprovedScreen(result: result)
+                            : ScanResultWarningScreen(result: result),
+                      ),
+                    );
+                  }
+                } catch (e) {
+                  debugPrint('[ScanReview] Error en evaluación IA: $e');
+                  if (context.mounted) {
+                    Navigator.pop(context);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Error al analizar. Verifica tu API Key o inténtalo de nuevo.'),
+                        backgroundColor: SummerTheme.pinkWatermelon,
+                      ),
+                    );
+                  }
                 }
               },
-              child: const Text('Omitir ingredientes', style: TextStyle(color: SummerTheme.pinkWatermelon)),
             )
           ],
         ),

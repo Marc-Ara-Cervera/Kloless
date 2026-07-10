@@ -11,7 +11,7 @@ import '../main.dart'; // Para acceder a la lista global 'cameras'
 class ScanIngredientsScreen extends StatefulWidget {
   final NutritionalData data;
 
-  const ScanIngredientsScreen({Key? key, required this.data}) : super(key: key);
+  const ScanIngredientsScreen({super.key, required this.data});
 
   @override
   State<ScanIngredientsScreen> createState() => _ScanIngredientsScreenState();
@@ -51,7 +51,7 @@ class _ScanIngredientsScreenState extends State<ScanIngredientsScreen> with Sing
         });
       }
     } catch (e) {
-      print('Camera init error: $e');
+      debugPrint('Camera init error: $e');
     }
   }
 
@@ -102,11 +102,12 @@ class _ScanIngredientsScreenState extends State<ScanIngredientsScreen> with Sing
         polyalcohols: widget.data.polyalcohols,
         rawText: widget.data.rawText,
         ingredients: extractedIngredients,
+        productName: widget.data.productName,
       );
 
       Navigator.push(context, DuoPageRoute(child: ScanIngredientsReviewScreen(data: updatedData)));
     } catch (e) {
-      print('Scan error: $e');
+      debugPrint('Scan error: $e');
       if (mounted) {
         setState(() {
           _isScanning = false;
@@ -132,7 +133,7 @@ class _ScanIngredientsScreenState extends State<ScanIngredientsScreen> with Sing
               shape: BoxShape.circle,
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.1),
+                  color: Colors.black.withValues(alpha: 0.1),
                   blurRadius: 10,
                 )
               ]
@@ -162,9 +163,9 @@ class _ScanIngredientsScreenState extends State<ScanIngredientsScreen> with Sing
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
                 colors: [
-                  Colors.black.withOpacity(0.3),
+                  Colors.black.withValues(alpha: 0.3),
                   Colors.transparent,
-                  Colors.black.withOpacity(0.5),
+                  Colors.black.withValues(alpha: 0.5),
                 ],
               ),
             ),
@@ -176,7 +177,7 @@ class _ScanIngredientsScreenState extends State<ScanIngredientsScreen> with Sing
                 const SizedBox(height: 20),
                 DuoCard(
                   padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                  backgroundColor: Colors.white.withOpacity(0.9),
+                  backgroundColor: Colors.white.withValues(alpha: 0.9),
                   shadowColor: Colors.black12,
                   child: Text(
                     'Enfoca la lista de ingredientes',
@@ -197,7 +198,7 @@ class _ScanIngredientsScreenState extends State<ScanIngredientsScreen> with Sing
                           height: 200,
                           decoration: BoxDecoration(
                             border: Border.all(
-                              color: SummerTheme.primaryGreen.withOpacity(0.5 + (_pulseController.value * 0.5)),
+                              color: SummerTheme.primaryGreen.withValues(alpha: 0.5 + (_pulseController.value * 0.5)),
                               width: 4,
                             ),
                             borderRadius: BorderRadius.circular(24),
@@ -224,7 +225,7 @@ class _ScanIngredientsScreenState extends State<ScanIngredientsScreen> with Sing
                   padding: const EdgeInsets.only(bottom: 40, left: 24, right: 24),
                   child: _isScanning
                       ? DuoCard(
-                          backgroundColor: Colors.white.withOpacity(0.9),
+                          backgroundColor: Colors.white.withValues(alpha: 0.9),
                           child: const Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [

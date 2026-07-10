@@ -4,6 +4,7 @@ import '../services/llm_ai_service.dart';
 import '../theme/summer_theme.dart';
 import '../widgets/duo_card.dart';
 import '../widgets/duo_button.dart';
+import '../widgets/duo_text_field.dart';
 import '../widgets/duo_page_route.dart';
 import 'scan_result_approved_screen.dart';
 import 'scan_result_warning_screen.dart';
@@ -13,7 +14,7 @@ import '../providers/user_profile_provider.dart';
 class ScanIngredientsReviewScreen extends StatefulWidget {
   final NutritionalData data;
 
-  const ScanIngredientsReviewScreen({Key? key, required this.data}) : super(key: key);
+  const ScanIngredientsReviewScreen({super.key, required this.data});
 
   @override
   State<ScanIngredientsReviewScreen> createState() => _ScanIngredientsReviewScreenState();
@@ -82,23 +83,38 @@ class _ScanIngredientsReviewScreenState extends State<ScanIngredientsReviewScree
       polyalcohols: widget.data.polyalcohols,
       rawText: widget.data.rawText,
       ingredients: _ingredientsCtrl.text,
+      productName: widget.data.productName,
     );
 
     final userProfile = Provider.of<UserProfileProvider>(context, listen: false);
-    
-    final llmScanner = LLMAiService();
-    final result = await llmScanner.evaluateWithAI(updatedData, userProfile);
 
-    if (mounted) {
-      Navigator.pop(context); // Cerrar diálogo de carga
-      Navigator.of(context).pushAndRemoveUntil(
-        DuoPageRoute(
-          child: result.isApproved 
-              ? ScanResultApprovedScreen(result: result)
-              : ScanResultWarningScreen(result: result),
-        ),
-        (route) => route.isFirst,
-      );
+    final llmScanner = LLMAiService(apiKey: userProfile.apiKey);
+
+    try {
+      final result = await llmScanner.evaluateWithAI(updatedData, userProfile);
+
+      if (mounted) {
+        Navigator.pop(context);
+        Navigator.of(context).pushAndRemoveUntil(
+          DuoPageRoute(
+            child: result.isApproved 
+                ? ScanResultApprovedScreen(result: result)
+                : ScanResultWarningScreen(result: result),
+          ),
+          (route) => route.isFirst,
+        );
+      }
+    } catch (e) {
+      debugPrint('[ScanIngredientsReview] Error en evaluación IA: $e');
+      if (mounted) {
+        Navigator.pop(context);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Error al analizar. Verifica tu API Key o inténtalo de nuevo.'),
+            backgroundColor: SummerTheme.pinkWatermelon,
+          ),
+        );
+      }
     }
   }
 
@@ -115,8 +131,8 @@ class _ScanIngredientsReviewScreenState extends State<ScanIngredientsReviewScree
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               DuoCard(
-                backgroundColor: SummerTheme.secondaryBlue.withOpacity(0.1),
-                shadowColor: SummerTheme.secondaryBlue.withOpacity(0.2),
+                backgroundColor: SummerTheme.secondaryBlue.withValues(alpha: 0.1),
+                shadowColor: SummerTheme.secondaryBlue.withValues(alpha: 0.2),
                 padding: const EdgeInsets.all(16),
                 child: Row(
                   children: [
@@ -143,34 +159,10 @@ class _ScanIngredientsReviewScreenState extends State<ScanIngredientsReviewScree
                 ),
               ),
               const SizedBox(height: 16),
-              Container(
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(color: SummerTheme.cardShadowColor, width: 2),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: SummerTheme.cardShadowColor,
-                      offset: Offset(0, 4),
-                      blurRadius: 0,
-                    ),
-                  ],
-                ),
-                child: TextFormField(
-                  controller: _ingredientsCtrl,
-                  maxLines: 8,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    color: SummerTheme.textDark,
-                    fontWeight: FontWeight.w600,
-                  ),
-                  decoration: InputDecoration(
-                    contentPadding: const EdgeInsets.all(24),
-                    border: InputBorder.none,
-                    hintText: 'ej. harina de trigo, azúcar, sal...',
-                    hintStyle: TextStyle(color: SummerTheme.textGrey),
-                  ),
-                ),
+              DuoTextField(
+                controller: _ingredientsCtrl,
+                maxLines: 8,
+                hintText: 'ej. harina de trigo, azúcar, sal...',
               ),
               const SizedBox(height: 32),
               DuoButton(

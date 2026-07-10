@@ -4,11 +4,12 @@ import 'theme/summer_theme.dart';
 import 'screens/scan_screen.dart';
 import 'screens/discover_screen.dart';
 import 'screens/profile_screen.dart';
-import 'package:animations/animations.dart';
 
 import 'package:provider/provider.dart';
 import 'package:camera/camera.dart';
 import 'providers/user_profile_provider.dart';
+import 'providers/shopping_list_provider.dart';
+import 'screens/shopping_list_screen.dart';
 
 List<CameraDescription> cameras = [];
 
@@ -17,20 +18,23 @@ Future<void> main() async {
   try {
     cameras = await availableCameras();
   } catch (e) {
-    print('Error initializing camera: $e');
+    debugPrint('Error initializing camera: $e');
   }
 
 
   runApp(
-    ChangeNotifierProvider(
-      create: (context) => UserProfileProvider(),
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (context) => UserProfileProvider()),
+        ChangeNotifierProvider(create: (context) => ShoppingListProvider()),
+      ],
       child: const KlolessApp(),
     ),
   );
 }
 
 class KlolessApp extends StatelessWidget {
-  const KlolessApp({Key? key}) : super(key: key);
+  const KlolessApp({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -44,7 +48,7 @@ class KlolessApp extends StatelessWidget {
 }
 
 class MainNavigationScreen extends StatefulWidget {
-  const MainNavigationScreen({Key? key}) : super(key: key);
+  const MainNavigationScreen({super.key});
 
   @override
   State<MainNavigationScreen> createState() => _MainNavigationScreenState();
@@ -52,34 +56,22 @@ class MainNavigationScreen extends StatefulWidget {
 
 class _MainNavigationScreenState extends State<MainNavigationScreen> {
   int _currentIndex = 1; // Default to scan screen (middle)
-  int _previousIndex = 1;
 
   final List<Widget> _screens = [
     const DiscoverScreen(),
     const ScanScreen(),
+    const ShoppingListScreen(),
     const ProfileScreen(),
   ];
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: PageTransitionSwitcher(
-        duration: const Duration(milliseconds: 350),
-        reverse: _currentIndex < _previousIndex,
-        transitionBuilder: (child, animation, secondaryAnimation) {
-          return SharedAxisTransition(
-            animation: animation,
-            secondaryAnimation: secondaryAnimation,
-            transitionType: SharedAxisTransitionType.horizontal,
-            child: child,
-          );
-        },
-        child: KeyedSubtree(
-          key: ValueKey<int>(_currentIndex),
-          child: _screens[_currentIndex],
-        ),
+      body: IndexedStack(
+        index: _currentIndex,
+        children: _screens,
       ),
-      extendBody: true, // Allow content to flow under the transparent nav bar
+      extendBody: true,
       bottomNavigationBar: ClipRRect(
         borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
         child: BackdropFilter(
@@ -111,10 +103,16 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                       isMain: true,
                     ),
                     _buildNavItem(
+                      icon: Icons.shopping_cart_outlined,
+                      activeIcon: Icons.shopping_cart,
+                      label: 'Compra',
+                      index: 2,
+                    ),
+                    _buildNavItem(
                       icon: Icons.person_outline,
                       activeIcon: Icons.person,
                       label: 'Tu Zona',
-                      index: 2,
+                      index: 3,
                     ),
                   ],
                 ),
@@ -139,7 +137,6 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       child: GestureDetector(
         onTap: () {
           setState(() {
-            _previousIndex = _currentIndex;
             _currentIndex = index;
           });
         },
@@ -149,13 +146,13 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         decoration: BoxDecoration(
           color: isActive && isMain
-              ? SummerTheme.secondaryBlue.withOpacity(0.2)
+              ? SummerTheme.secondaryBlue.withValues(alpha: 0.2)
               : Colors.transparent,
           borderRadius: BorderRadius.circular(16),
           boxShadow: isActive && isMain
               ? [
                   BoxShadow(
-                    color: SummerTheme.secondaryBlue.withOpacity(0.2),
+                    color: SummerTheme.secondaryBlue.withValues(alpha: 0.2),
                     blurRadius: 20,
                     offset: const Offset(0, 8),
                   )
@@ -173,19 +170,9 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                 isActive ? activeIcon : icon,
                 color: isActive
                     ? (isMain ? SummerTheme.secondaryBlueShadow : SummerTheme.primaryGreen)
-                    : SummerTheme.textGrey.withOpacity(0.7),
+                    : SummerTheme.textGrey.withValues(alpha: 0.7),
                 size: 28,
               ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              label,
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: isActive
-                        ? (isMain ? SummerTheme.secondaryBlueShadow : SummerTheme.primaryGreen)
-                        : SummerTheme.textGrey.withOpacity(0.7),
-                    fontWeight: isActive ? FontWeight.w700 : FontWeight.w600,
-                  ),
             ),
           ],
         ),

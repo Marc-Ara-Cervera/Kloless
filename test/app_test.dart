@@ -5,7 +5,6 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:provider/provider.dart';
 import 'package:wheel_chooser/wheel_chooser.dart';
@@ -157,8 +156,10 @@ void main() {
   late TestHttpOverrides httpOverrides;
 
   setUpAll(() {
-    TestWidgetsFlutterBinding.instance.window.physicalSizeTestValue = const Size(1440, 2560);
-    TestWidgetsFlutterBinding.instance.window.devicePixelRatioTestValue = 1.0;
+    final binding = TestWidgetsFlutterBinding.instance;
+    final view = binding.platformDispatcher.implicitView!;
+    view.physicalSize = const Size(1440, 2560);
+    view.devicePixelRatio = 1.0;
     
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(const MethodChannel('google_mlkit_barcode_scanning'), (MethodCall methodCall) async => []);
@@ -462,6 +463,7 @@ void main() {
       final provider = UserProfileProvider();
       await provider.updateBiometrics(age: 35, weight: 85.0, height: 180.0);
       await provider.setGoal(GoalType.gainMuscle);
+      await provider.setApiKey('test-api-key');
       
       await tester.pumpWidget(
         ChangeNotifierProvider.value(
@@ -486,7 +488,8 @@ void main() {
       await tester.pumpAndSettle();
 
       // Pulsar omitir ingredientes para forzar el escaneo de IA
-      await tester.tap(find.text('Omitir ingredientes'));
+      await tester.ensureVisible(find.text('OMITIR INGREDIENTES'));
+      await tester.tap(find.text('OMITIR INGREDIENTES'));
       await tester.pumpAndSettle();
 
       // Verificar que el payload contiene el contexto biométrico

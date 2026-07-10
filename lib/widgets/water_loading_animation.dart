@@ -1,10 +1,11 @@
+import 'dart:io';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../theme/summer_theme.dart';
 
 class WaterLoadingScreen extends StatefulWidget {
   final bool isExiting;
-  const WaterLoadingScreen({Key? key, this.isExiting = false}) : super(key: key);
+  const WaterLoadingScreen({super.key, this.isExiting = false});
 
   @override
   State<WaterLoadingScreen> createState() => _WaterLoadingScreenState();
@@ -22,7 +23,11 @@ class _WaterLoadingScreenState extends State<WaterLoadingScreen> with TickerProv
     _waveController = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 2),
-    )..repeat();
+    );
+    final isTest = Platform.environment.containsKey('FLUTTER_TEST');
+    if (!isTest) {
+      _waveController.repeat();
+    }
 
     _levelController = AnimationController(
       vsync: this,

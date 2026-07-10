@@ -1,29 +1,134 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../theme/summer_theme.dart';
 import '../services/ai_scanner_service.dart';
-import '../services/llm_ai_service.dart';
 import '../providers/user_profile_provider.dart';
 import '../widgets/duo_card.dart';
 import '../widgets/duo_button.dart';
 import '../widgets/food_card.dart';
+import '../services/llm_ai_service.dart';
+import '../providers/shopping_list_provider.dart';
+import '../models/shopping_list_item.dart';
+import '../utils/food_details_manager.dart';
+
 
 class ScanResultWarningScreen extends StatefulWidget {
   final ScanResult result;
 
-  const ScanResultWarningScreen({Key? key, required this.result}) : super(key: key);
+  const ScanResultWarningScreen({super.key, required this.result});
 
   @override
   State<ScanResultWarningScreen> createState() => _ScanResultWarningScreenState();
 }
 
-class _ScanResultWarningScreenState extends State<ScanResultWarningScreen> {
+class _ScanResultWarningScreenState extends State<ScanResultWarningScreen> with TickerProviderStateMixin {
   List<FoodCardData> _alternatives = [];
+  bool _loadingAlternatives = false;
+  late final AnimationController _shakeController;
+  late final Animation<double> _shakeAnimation;
+  late final AnimationController _pulseController;
+  late final Animation<double> _pulseAnimation;
 
   @override
   void initState() {
     super.initState();
     _alternatives = List.from(widget.result.foodCards);
+
+    // Animación de temblor (shake) física al cargarse la pantalla
+    _shakeController = AnimationController(
+      duration: const Duration(milliseconds: 650),
+      vsync: this,
+    );
+
+    _shakeAnimation = TweenSequence<double>([
+      TweenSequenceItem(tween: Tween(begin: 0.0, end: -15.0), weight: 1),
+      TweenSequenceItem(tween: Tween(begin: -15.0, end: 12.0), weight: 1),
+      TweenSequenceItem(tween: Tween(begin: 12.0, end: -9.0), weight: 1),
+      TweenSequenceItem(tween: Tween(begin: -9.0, end: 6.0), weight: 1),
+      TweenSequenceItem(tween: Tween(begin: 6.0, end: -3.0), weight: 1),
+      TweenSequenceItem(tween: Tween(begin: -3.0, end: 0.0), weight: 1),
+    ]).animate(CurvedAnimation(
+      parent: _shakeController,
+      curve: Curves.easeInOut,
+    ));
+
+    // Animación de pulso continuo en la sombra rígida roja del badge
+    _pulseController = AnimationController(
+      duration: const Duration(milliseconds: 1500),
+      vsync: this,
+    );
+    final isTest = Platform.environment.containsKey('FLUTTER_TEST');
+    if (!isTest) {
+      _pulseController.repeat(reverse: true);
+    }
+
+    _pulseAnimation = Tween<double>(
+      begin: 4.0,
+      end: 12.0,
+    ).animate(CurvedAnimation(
+      parent: _pulseController,
+      curve: Curves.easeInOut,
+    ));
+
+    _shakeController.forward();
+  }
+
+  @override
+  void dispose() {
+    _shakeController.dispose();
+    _pulseController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _buscarAlternativas() async {
+    setState(() {
+      _loadingAlternatives = true;
+    });
+
+    try {
+      final profile = Provider.of<UserProfileProvider>(context, listen: false);
+      final llmScanner = LLMAiService(apiKey: profile.apiKey);
+      final alts = await llmScanner.findAlternativesWithAI(
+        widget.result.estimatedCategory ?? 'yogur',
+        profile,
+        priorityStore: widget.result.data.store,
+      );
+
+      if (mounted) {
+        setState(() {
+          _alternatives = alts;
+          _loadingAlternatives = false;
+        });
+
+        if (alts.isEmpty) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'No se encontraron alternativas saludables en este momento.',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+              backgroundColor: SummerTheme.errorRed,
+            ),
+          );
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _loadingAlternatives = false;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Error al buscar alternativas: $e',
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
+            backgroundColor: SummerTheme.errorRed,
+          ),
+        );
+      }
+    }
   }
 
   String _getGoalDescription(GoalType goal) {
@@ -43,6 +148,30 @@ class _ScanResultWarningScreenState extends State<ScanResultWarningScreen> {
       case GoalType.generalHealth:
         return 'Salud General';
     }
+  }
+
+  void _saveToShoppingList(BuildContext context) {
+    final shoppingList = context.read<ShoppingListProvider>();
+    
+    final item = ShoppingListItem(
+      id: DateTime.now().millisecondsSinceEpoch.toString(),
+      productName: widget.result.originalName,
+      calories: widget.result.data.calories,
+      isApproved: widget.result.isApproved,
+      addedAt: DateTime.now(),
+      ean: widget.result.ean,
+    );
+    
+    shoppingList.addItem(item);
+    
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: const Text('Añadido a la lista de la compra 🛒', style: TextStyle(fontWeight: FontWeight.bold)),
+        backgroundColor: SummerTheme.primaryGreen,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      ),
+    );
   }
 
   String _getWarningExplanation(UserProfileProvider profile, ScanResult result) {
@@ -72,6 +201,14 @@ class _ScanResultWarningScreenState extends State<ScanResultWarningScreen> {
               ),
         ),
         centerTitle: true,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.bookmark_add_outlined, color: SummerTheme.errorRed, size: 28),
+            onPressed: () => _saveToShoppingList(context),
+            tooltip: 'Añadir a la lista',
+          ),
+          const SizedBox(width: 8),
+        ],
       ),
       body: SafeArea(
         child: Column(
@@ -83,39 +220,47 @@ class _ScanResultWarningScreenState extends State<ScanResultWarningScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Badge Alerta Estilo Duolingo 3D
+                    // Badge Alerta Estilo Duolingo 3D con Shake y Sombra Pulsante Roja
                     Center(
-                      child: Container(
-                        width: 130,
-                        height: 130,
-                        decoration: BoxDecoration(
-                          color: SummerTheme.warningOrange,
-                          shape: BoxShape.circle,
-                          border: Border.all(color: SummerTheme.warningOrangeShadow, width: 4),
-                          boxShadow: const [
-                            BoxShadow(
-                              color: SummerTheme.cardShadowColor,
-                              offset: Offset(0, 6),
-                              blurRadius: 0,
-                            ),
-                          ],
-                        ),
-                        child: const Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(Icons.warning_amber_rounded, color: Colors.white, size: 52),
-                            SizedBox(height: 4),
-                            Text(
-                              'ATENCIÓN',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w900,
-                                fontSize: 14,
-                                letterSpacing: 1.5,
+                      child: AnimatedBuilder(
+                        animation: Listenable.merge([_shakeAnimation, _pulseAnimation]),
+                        builder: (context, child) {
+                          return Transform.translate(
+                            offset: Offset(_shakeAnimation.value, 0),
+                            child: Container(
+                              width: 130,
+                              height: 130,
+                              decoration: BoxDecoration(
+                                color: SummerTheme.warningOrange,
+                                shape: BoxShape.circle,
+                                border: Border.all(color: SummerTheme.warningOrangeShadow, width: 4),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: SummerTheme.errorRedShadow,
+                                    offset: Offset(0, _pulseAnimation.value),
+                                    blurRadius: 0,
+                                  ),
+                                ],
+                              ),
+                              child: const Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(Icons.warning_amber_rounded, color: Colors.white, size: 52),
+                                  SizedBox(height: 4),
+                                  Text(
+                                    'ATENCIÓN',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.w900,
+                                      fontSize: 14,
+                                      letterSpacing: 1.5,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                          ],
-                        ),
+                          );
+                        },
                       ),
                     ),
                     const SizedBox(height: 32),
@@ -141,7 +286,7 @@ class _ScanResultWarningScreenState extends State<ScanResultWarningScreen> {
                             widget.result.message,
                             textAlign: TextAlign.center,
                             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                  color: SummerTheme.textDark.withOpacity(0.8),
+                                  color: SummerTheme.textDark.withValues(alpha: 0.8),
                                   fontWeight: FontWeight.w600,
                                   height: 1.5,
                                   fontSize: 15,
@@ -186,8 +331,8 @@ class _ScanResultWarningScreenState extends State<ScanResultWarningScreen> {
                       ] else ...[
                         // Fallback por si no viene ninguno estructurado
                         DuoCard(
-                          backgroundColor: SummerTheme.errorRed.withOpacity(0.05),
-                          shadowColor: SummerTheme.errorRedShadow.withOpacity(0.1),
+                          backgroundColor: SummerTheme.errorRed.withValues(alpha: 0.05),
+                          shadowColor: SummerTheme.errorRedShadow.withValues(alpha: 0.1),
                           padding: const EdgeInsets.all(16),
                           child: Row(
                             children: [
@@ -309,7 +454,7 @@ class _ScanResultWarningScreenState extends State<ScanResultWarningScreen> {
                                 Text(
                                   _getWarningExplanation(profile, widget.result),
                                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                        color: SummerTheme.textDark.withOpacity(0.8),
+                                        color: SummerTheme.textDark.withValues(alpha: 0.8),
                                         fontWeight: FontWeight.w600,
                                         height: 1.5,
                                         fontSize: 14,
@@ -324,22 +469,87 @@ class _ScanResultWarningScreenState extends State<ScanResultWarningScreen> {
                       const SizedBox(height: 24),
                     ],
 
-                    if (widget.result.dynamicSections.contains('alternativas_saludables') && _alternatives.isNotEmpty) ...[
-                      Text(
-                        'ALTERNATIVAS RECOMENDADAS',
-                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                              color: SummerTheme.textGrey,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: 1.2,
-                            ),
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 16),
-                      ..._alternatives.map((card) => Padding(
-                            padding: const EdgeInsets.only(bottom: 16.0),
-                            child: FoodCard(food: card),
-                          )),
-                      const SizedBox(height: 16),
+                    if (widget.result.dynamicSections.contains('alternativas_saludables')) ...[
+                      const SizedBox(height: 8),
+                      if (_loadingAlternatives) ...[
+                        DuoCard(
+                          backgroundColor: Colors.white,
+                          shadowColor: SummerTheme.cardShadowColor,
+                          padding: const EdgeInsets.all(24),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              const SizedBox(
+                                width: 50,
+                                height: 50,
+                                child: CircularProgressIndicator(
+                                  valueColor: AlwaysStoppedAnimation<Color>(SummerTheme.primaryBlue),
+                                  strokeWidth: 5,
+                                ),
+                              ),
+                              const SizedBox(height: 20),
+                              Text(
+                                'El nutricionista IA está analizando alternativas en el supermercado...',
+                                style: TextStyle(
+                                  color: SummerTheme.textDark,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 16,
+                                ),
+                                textAlign: TextAlign.center,
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                      ] else if (_alternatives.isEmpty) ...[
+                        DuoCard(
+                          backgroundColor: Colors.white,
+                          shadowColor: SummerTheme.cardShadowColor,
+                          padding: const EdgeInsets.all(20),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Text(
+                                'Nuestro nutricionista IA puede analizar la base de datos para ofrecerte alternativas mejores alineadas con tu objetivo.',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: SummerTheme.textDark.withValues(alpha: 0.8),
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 15,
+                                  height: 1.4,
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+                              DuoButton(
+                                text: 'Buscar alternativas',
+                                color: SummerTheme.primaryBlue,
+                                shadowColor: SummerTheme.primaryBlueShadow,
+                                onPressed: _buscarAlternativas,
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                      ] else ...[
+                        Text(
+                          'ALTERNATIVAS RECOMENDADAS',
+                          style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                                color: SummerTheme.textGrey,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: 1.2,
+                              ),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 16),
+                        ..._alternatives.map((card) => Padding(
+                              padding: const EdgeInsets.only(bottom: 16.0),
+                              child: GestureDetector(
+                                onTap: () => FoodDetailsManager.show(context, card.ean),
+                                child: FoodCard(food: card),
+                              ),
+                            )),
+                        const SizedBox(height: 16),
+                      ],
                     ],
                   ],
                 ),
@@ -389,9 +599,9 @@ class _ScanResultWarningScreenState extends State<ScanResultWarningScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        color: SummerTheme.errorRed.withOpacity(0.08),
+        color: SummerTheme.errorRed.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: SummerTheme.errorRed.withOpacity(0.3), width: 2),
+        border: Border.all(color: SummerTheme.errorRed.withValues(alpha: 0.3), width: 2),
         boxShadow: const [
           BoxShadow(
             color: SummerTheme.cardShadowColor,

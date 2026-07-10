@@ -16,6 +16,11 @@ class NutritionalData {
   final String rawText;
   final String ingredients;
   final String productName;
+  final String? store;
+  final String? imageUrl;
+  final String? brand;
+  final String? nutriscoreGrade;
+  final String? ean;
 
   NutritionalData({
     required this.calories,
@@ -30,6 +35,11 @@ class NutritionalData {
     required this.rawText,
     this.ingredients = '',
     this.productName = 'Producto Analizado',
+    this.store,
+    this.imageUrl,
+    this.brand,
+    this.nutriscoreGrade,
+    this.ean,
   });
 }
 
@@ -89,6 +99,7 @@ class ScanResult {
   final List<FoodCardData> foodCards;
   final String? estimatedCategory;
   final List<String> dynamicSections;
+  final String? ean;
 
   ScanResult({
     required this.isApproved,
@@ -102,6 +113,7 @@ class ScanResult {
     this.foodCards = const [],
     this.estimatedCategory,
     this.dynamicSections = const [],
+    this.ean,
   });
 }
 
@@ -127,7 +139,7 @@ class AIScannerService {
   Future<NutritionalData> extractDataFromImage(String imagePath) async {
     try {
       if (imagePath.isEmpty) {
-        return _generateMockData();
+        throw Exception('La ruta de la imagen está vacía.');
       }
 
       final inputImage = InputImage.fromFilePath(imagePath);
@@ -181,7 +193,7 @@ class AIScannerService {
       );
     } catch (e) {
       debugPrint('[AIScannerService] Error en ML Kit: $e');
-      return _generateMockData();
+      rethrow;
     }
   }
 
@@ -239,7 +251,7 @@ class AIScannerService {
     }
   }
 
-  ScanResult evaluateData(NutritionalData data, GoalType userGoal) {
+  ScanResult evaluateData(NutritionalData data, GoalType userGoal, {String? category}) {
     if (data.calories == 0 && data.protein == 0.0 && data.carbs == 0.0 && data.fat == 0.0) {
       return ScanResult(
         isApproved: false,
@@ -247,7 +259,9 @@ class AIScannerService {
         message: 'No pudimos encontrar datos nutricionales claros. Asegúrate de enfocar bien la etiqueta o introduce los datos manualmente.',
         data: data,
         originalName: data.productName,
+        estimatedCategory: category,
         dynamicSections: const ['advertencias_ingredientes', 'alternativas_saludables', 'explicacion_biometricos'],
+        ean: data.ean,
       );
     }
 
@@ -432,7 +446,7 @@ class AIScannerService {
       });
 
       if (ingredientWarnings.isNotEmpty) {
-        if (isApproved && userGoal == GoalType.maintainBalance) {
+        if (isApproved && (userGoal == GoalType.maintainBalance || userGoal == GoalType.generalHealth)) {
           isApproved = false; // Penalizamos fuerte si el objetivo es salud
           message = 'Macros correctos, pero contiene ingredientes ultraprocesados perjudiciales para la salud.';
         } else {
@@ -459,7 +473,9 @@ class AIScannerService {
       ingredientWarnings: ingredientWarnings,
       badNutrients: badNutrients,
       badIngredients: badIngredientsList,
+      estimatedCategory: category,
       dynamicSections: dynamicSections,
+      ean: data.ean,
     );
   }
 
@@ -652,21 +668,5 @@ class AIScannerService {
   void dispose() {
     _textRecognizer.close();
     _barcodeScanner.close();
-  }
-
-  NutritionalData _generateMockData() {
-    return NutritionalData(
-      calories: 300,
-      protein: 0.0,
-      carbs: 40.0,
-      fat: 15.0,
-      saturatedFat: 5.0,
-      sugar: 20.0,
-      fiber: 2.0,
-      salt: 1.0,
-      polyalcohols: 0.0,
-      rawText: 'Texto simulado...',
-      ingredients: 'harina de trigo, azúcar, grasa vegetal (palma), sal',
-    );
   }
 }

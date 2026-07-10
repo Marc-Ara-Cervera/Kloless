@@ -1,27 +1,24 @@
-# E2E Test Suite Ready
+# Test Suite Status
 
 ## Test Runner
-- Command: `flutter test integration_test/app_test.dart`
+- Command: `flutter test` (unit + widget tests, 18 tests)
+- Command: `flutter test integration_test/app_test.dart` (E2E tests, 3 tests, requires device/emulator)
 - Expected: all tests pass with exit code 0
 
-## Coverage Summary
+## Coverage Summary (test/app_test.dart)
 | Tier | Count | Description |
 |------|------:|-------------|
-| 1. Feature Coverage | 20 | 5 tests per feature (Biometrics, BMR, Goals, AI Context) |
-| 2. Boundary & Corner | 5 | Boundary constraints on biometrics |
-| 3. Cross-Feature | 5 | State transitions across tabs |
-| 4. Real-World Application | 5 | Full profile setup and update scenarios |
-| **Total** | **35** | |
-
-## Feature Checklist
-| Feature | Tier 1 | Tier 2 | Tier 3 | Tier 4 |
-|---------|:------:|:------:|:------:|:------:|
-| Biometric Data Input | 5      | ✓      | ✓      | ✓      |
-| BMR Calculation      | 5      | ✓      | ✓      | ✓      |
-| Expanded Goals       | 5      | ✓      | ✓      | ✓      |
-| AI Context Injection | 5      | ✓      | ✓      | ✓      |
+| 1. Feature Coverage | 3 | Biometrics, BMR display, Goals (SharedPreferences) |
+| 2. Boundary & Corner | 3 | Weight (30/150), Age (12/100), Invalid values rejected |
+| 3. Cross-Feature | 1 | State transitions across tabs |
+| 4. Real-World Application | 5 | Full scenarios + AI Context Injection |
+| Unit: Dynamic Sections | 2 | ScanResult defaults, evaluateData sections |
+| Unit: Widget Rendering | 3 | Approved/Warning screens, conditional sections |
+| Smoke | 1 | App can be instantiated |
+| **Total** | **18** | |
 
 ## Notes
-- The test suite uses strict opaque-box techniques. It verifies UI state, SharedPreferences persistence, and HTTP call payloads.
+- Tests use a mix of opaque-box (UI assertions) and pragmatic techniques (direct `onChanged` calls on sliders/wheels to bypass drag flakiness).
+- AI Context Injection test sets a test API key and verifies the HTTP payload contains biometric context.
 - No conditional skips are used.
-- Sliders and WheelChoosers are tested by directly calling their `onChanged` callbacks to bypass Flutter drag flakiness. The Forensic Auditor has verified this as a clean integration test approach.
+- API key is user-provided via profile settings (no longer hardcoded).

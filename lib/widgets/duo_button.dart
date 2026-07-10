@@ -2,23 +2,25 @@ import 'package:flutter/material.dart';
 
 class DuoButton extends StatefulWidget {
   final String text;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
   final Color color;
   final Color shadowColor;
   final IconData? icon;
+  final Widget? iconWidget;
   final bool isFullWidth;
   final double height;
 
   const DuoButton({
-    Key? key,
+    super.key,
     required this.text,
     required this.onPressed,
     required this.color,
     required this.shadowColor,
     this.icon,
+    this.iconWidget,
     this.isFullWidth = true,
     this.height = 56.0,
-  }) : super(key: key);
+  });
 
   @override
   State<DuoButton> createState() => _DuoButtonState();
@@ -46,13 +48,20 @@ class _DuoButtonState extends State<DuoButton> with SingleTickerProviderStateMix
     super.dispose();
   }
 
+  bool _isPressed = false;
+
   void _onTapDown(TapDownDetails details) {
+    if (widget.onPressed == null) return;
     _controller.forward();
   }
 
   void _onTapUp(TapUpDetails details) {
+    if (widget.onPressed == null) return;
     _controller.reverse();
-    widget.onPressed();
+    if (!_isPressed) {
+      _isPressed = true;
+      widget.onPressed!();
+    }
   }
 
   void _onTapCancel() {
@@ -61,10 +70,11 @@ class _DuoButtonState extends State<DuoButton> with SingleTickerProviderStateMix
 
   @override
   Widget build(BuildContext context) {
+    final isDisabled = widget.onPressed == null;
     return GestureDetector(
-      onTapDown: _onTapDown,
-      onTapUp: _onTapUp,
-      onTapCancel: _onTapCancel,
+      onTapDown: isDisabled ? null : _onTapDown,
+      onTapUp: isDisabled ? null : _onTapUp,
+      onTapCancel: isDisabled ? null : _onTapCancel,
       child: AnimatedBuilder(
         animation: _animation,
         builder: (context, child) {
@@ -76,22 +86,27 @@ class _DuoButtonState extends State<DuoButton> with SingleTickerProviderStateMix
               width: widget.isFullWidth ? double.infinity : null,
               padding: widget.isFullWidth ? EdgeInsets.zero : const EdgeInsets.symmetric(horizontal: 24),
               decoration: BoxDecoration(
-                color: widget.color,
+                color: isDisabled ? Colors.grey : widget.color,
                 borderRadius: BorderRadius.circular(9999),
-                boxShadow: [
-                  BoxShadow(
-                    color: widget.shadowColor,
-                    offset: Offset(0, 6.0 - dy), // La sombra disminuye conforme se presiona
-                    blurRadius: 0, // Borde sólido estilo Duolingo
-                  ),
-                ],
+                boxShadow: isDisabled
+                    ? []
+                    : [
+                        BoxShadow(
+                          color: widget.shadowColor,
+                          offset: Offset(0, 6.0 - dy),
+                          blurRadius: 0,
+                        ),
+                      ],
               ),
               child: Center(
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    if (widget.icon != null) ...[
+                    if (widget.iconWidget != null) ...[
+                      widget.iconWidget!,
+                      const SizedBox(width: 8),
+                    ] else if (widget.icon != null) ...[
                       Icon(widget.icon, color: Colors.white, size: 24),
                       const SizedBox(width: 8),
                     ],

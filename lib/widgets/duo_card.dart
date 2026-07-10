@@ -12,7 +12,7 @@ class DuoCard extends StatelessWidget {
   final double shadowOffset;
 
   const DuoCard({
-    Key? key,
+    super.key,
     required this.child,
     this.backgroundColor = Colors.white,
     this.shadowColor = SummerTheme.cardShadowColor,
@@ -21,7 +21,7 @@ class DuoCard extends StatelessWidget {
     this.borderRadius = 32.0,
     this.borderWidth = 3.0,
     this.shadowOffset = 4.0,
-  }) : super(key: key);
+  });
 
   @override
   Widget build(BuildContext context) {

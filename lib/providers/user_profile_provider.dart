@@ -58,6 +58,9 @@ class UserProfileProvider extends ChangeNotifier {
   String _gender = 'Masculino';
   double _bmr = 0.0;
 
+  // API Key de DeepSeek (la introduce el usuario en ajustes)
+  String _apiKey = '';
+
   // Personalidad del nutricionista IA
   ResponseLength _responseLength = ResponseLength.balanced;
   CommunicationTone _communicationTone = CommunicationTone.informal;
@@ -73,6 +76,7 @@ class UserProfileProvider extends ChangeNotifier {
   double get height => _height;
   String get gender => _gender;
   double get bmr => _bmr;
+  String get apiKey => _apiKey;
 
   ResponseLength get responseLength => _responseLength;
   CommunicationTone get communicationTone => _communicationTone;
@@ -96,6 +100,8 @@ class UserProfileProvider extends ChangeNotifier {
     _height = prefs.getDouble('user_height') ?? 170.0;
     _gender = prefs.getString('user_gender') ?? 'Masculino';
     _bmr = prefs.getDouble('user_bmr') ?? 0.0;
+
+    _apiKey = prefs.getString('deepseek_api_key') ?? '';
 
     // Personalidad del nutricionista IA
     final savedResponseLength = prefs.getInt('ai_response_length');
@@ -169,6 +175,13 @@ class UserProfileProvider extends ChangeNotifier {
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setStringList('user_allergies', _allergies);
+  }
+
+  Future<void> setApiKey(String key) async {
+    _apiKey = key;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('deepseek_api_key', key);
   }
 
   Future<void> setResponseLength(ResponseLength length) async {

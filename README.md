@@ -36,7 +36,7 @@ Buscamos **democratizar la nutrición y la salud**. Queremos que cualquier perso
 * **Gestor de Estado:** `Provider` para un flujo de datos reactivo y eficiente.
 * **Almacenamiento Local:** `shared_preferences` para guardar el perfil y configuraciones del usuario.
 * **Procesamiento de Imagen:** `google_mlkit_text_recognition` y `google_mlkit_barcode_scanning`.
-* **Servicios IA:** Integración con LLM a través de `llm_ai_service.dart` para la generación de *prompts* contextualizados con la biometría del usuario.
+* **Servicios IA:** Integración con DeepSeek API (necesitas tu propia API Key, configurable en los ajustes de la app). Sin API Key, la app usa un evaluador local básico.
 
 ## 🚀 Cómo Empezar (Instalación Local)
 
